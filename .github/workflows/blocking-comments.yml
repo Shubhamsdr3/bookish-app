@@ -1,0 +1,137 @@
+# Fails while a pull request has an unresolved review thread whose first line
+# is a blocking Conventional Comment:
+#   issue:, todo:, chore:, blocking:, or any label with a (blocking) decoration.
+# (non-blocking) and (if-minor) pass. nitpick, note, thought, praise, and
+# decision stay non-blocking even with a (blocking) decoration.
+#
+# This job blocks the merge button only after it is a required status check:
+# Settings → Rules → Rulesets → Require status checks →
+# "Blocking comments / No unresolved blocking comments"
+#
+# Reply in the thread after the fix, resolve it, then re-run this check.
+# Resolving alone does not always start a new run.
+
+name: Blocking comments
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    branches: [main]
+    types: [submitted, dismissed]
+  pull_request_review_comment:
+    branches: [main]
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: blocking-comments-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  blocking-comments:
+    name: No unresolved blocking comments
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check unresolved blocking comments
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const query = `
+              query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    reviewThreads(first: 100, after: $cursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        isResolved
+                        comments(first: 1) {
+                          nodes { body url }
+                        }
+                      }
+                    }
+                  }
+                }
+              }`;
+
+            const alwaysNonBlocking = new Set([
+              "nitpick",
+              "thought",
+              "note",
+              "praise",
+              "decision",
+            ]);
+            const blockingByDefault = new Set([
+              "issue",
+              "todo",
+              "chore",
+              "blocking",
+            ]);
+
+            function isBlocking(body) {
+              const line = (body ?? "").trim().split("\n")[0];
+              const match = line.match(/^([a-z]+)(?:\s*\(([^)]*)\))?\s*:/i);
+              if (!match) return false;
+              const label = match[1].toLowerCase();
+              const decorations = (match[2] ?? "")
+                .split(",")
+                .map((part) => part.trim().toLowerCase())
+                .filter((part) => part.length > 0);
+              if (alwaysNonBlocking.has(label)) return false;
+              const forcesBlocking = decorations.includes("blocking");
+              const forcesNonBlocking = decorations.some(
+                (part) => part === "non-blocking" || part === "if-minor",
+              );
+              if (forcesBlocking && forcesNonBlocking) {
+                return blockingByDefault.has(label);
+              }
+              if (forcesBlocking) return true;
+              if (forcesNonBlocking) return false;
+              return blockingByDefault.has(label);
+            }
+
+            const { owner, repo } = context.repo;
+            const number = context.payload.pull_request.number;
+            const open = [];
+            let cursor = null;
+            do {
+              const data = await github.graphql(query, {
+                owner,
+                repo,
+                number,
+                cursor,
+              });
+              const threads = data.repository.pullRequest.reviewThreads;
+              for (const thread of threads.nodes) {
+                if (thread.isResolved) continue;
+                const comment = thread.comments.nodes[0];
+                if (!comment || !isBlocking(comment.body)) continue;
+                open.push(comment);
+              }
+              cursor = threads.pageInfo.hasNextPage
+                ? threads.pageInfo.endCursor
+                : null;
+            } while (cursor);
+
+            if (open.length === 0) {
+              core.info("No unresolved blocking comments.");
+              return;
+            }
+
+            core.summary.addHeading(
+              `${open.length} unresolved blocking comment(s)`,
+            );
+            for (const comment of open) {
+              const preview = comment.body.trim().split("\n")[0];
+              core.error(`${preview} ${comment.url}`);
+              core.summary.addRaw(`- ${preview}\n  ${comment.url}\n`);
+            }
+            await core.summary.write();
+            core.setFailed(
+              `${open.length} unresolved blocking comment(s). ` +
+                "Reply in each thread, resolve it, and re-run this check.",
+            );

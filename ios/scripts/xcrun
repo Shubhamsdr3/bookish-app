@@ -1,0 +1,17 @@
+#!/bin/sh
+# The native-asset hook calls xcrun without DEVELOPER_DIR. This machine's
+# xcode-select default is Command Line Tools, which has no iOS simulator SDK.
+# Point xcrun at a full Xcode before forwarding the real command.
+if [ ! -d "${DEVELOPER_DIR:-}/Platforms/iPhoneSimulator.platform" ]; then
+  for candidate in \
+    "/Users/shubham.pandey/Applications/Xcode.app/Contents/Developer" \
+    "/Applications/Xcode.app/Contents/Developer"
+  do
+    if [ -d "$candidate/Platforms/iPhoneSimulator.platform" ]; then
+      DEVELOPER_DIR="$candidate"
+      export DEVELOPER_DIR
+      break
+    fi
+  done
+fi
+exec /usr/bin/xcrun "$@"
