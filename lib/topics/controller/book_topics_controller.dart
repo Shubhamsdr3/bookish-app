@@ -2,7 +2,7 @@ import 'package:bookish/home/screens/home_screen.dart';
 import 'package:bookish/topics/data/topic_api_service.dart';
 import 'package:bookish/topics/data/topic_repository.dart';
 import 'package:bookish/util/enums.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:get/get.dart';
 
 import '../../data/chip_data.dart';

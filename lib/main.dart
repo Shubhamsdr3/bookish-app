@@ -1,28 +1,27 @@
 import 'dart:async';
 
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:network_service/base_api_service.dart';
+import 'package:network_service/util/constants.dart';
+import 'package:permission_handler/permission_handler.dart';
+
 import 'app_routes.dart';
+import 'firebase_options.dart';
+import 'notification/notification_service.dart';
 import 'splash/splash_screen.dart';
 import 'uikit/bookish_size_impl.dart';
 import 'uikit/dark_bookish_color.dart';
 import 'uikit/light_bookish_color.dart';
 import 'uikit/light_text_style.dart';
 import 'util/dimensions.dart';
-import 'util/logger.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:get/get.dart';
-import 'package:network_service/base_api_service.dart';
-import 'package:network_service/util/constants.dart';
-import 'package:permission_handler/permission_handler.dart';
-
-import 'firebase_options.dart';
-import 'notification/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -130,6 +129,31 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  final ThemeData _lightTheme = ThemeData(
+    useMaterial3: true,
+    primaryColor: Colors.white,
+    appBarTheme: const AppBarTheme(
+      color: Colors.white,
+      titleTextStyle: TextStyle(
+        color: Colors.black,
+        fontWeight: FontWeight.w600,
+        fontSize: Dimensions.dimen20,
+      ),
+    ),
+    extensions: <ThemeExtension<dynamic>>[
+      BookishSizeImpl(),
+      LightTextStyle(),
+      LightBookishColor(),
+    ],
+  );
+  final ThemeData _darkTheme = ThemeData().copyWith(
+    extensions: <ThemeExtension<dynamic>>[
+      BookishSizeImpl(),
+      LightTextStyle(),
+      DarkBookishColor(),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
@@ -139,30 +163,20 @@ class _MyAppState extends State<MyApp> {
           title: 'Bookish',
           navigatorKey: ApiService().aliceNavigatorKey,
           home: SplashScreen(),
-          theme: ThemeData(
-            useMaterial3: true,
-            primaryColor: Colors.white,
-            appBarTheme: const AppBarTheme(
-              color: Colors.white,
-              titleTextStyle: TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.w600,
-                fontSize: Dimensions.dimen20,
-              ),
-            ),
-            extensions: <ThemeExtension<dynamic>>[
-              BookishSizeImpl(),
-              LightTextStyle(),
-              LightBookishColor(),
-            ],
-          ),
-          darkTheme: ThemeData().copyWith(
-            extensions: <ThemeExtension<dynamic>>[
-              BookishSizeImpl(),
-              LightTextStyle(),
-              DarkBookishColor(),
-            ],
-          ),
+          // TextFields come from material_ui. GetMaterialApp only installs
+          // Flutter SDK MaterialLocalizations, which that TextField cannot see.
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            DefaultMaterialLocalizations.delegate,
+          ],
+          // GetMaterialApp still types `theme` as Flutter SDK ThemeData.
+          // This app's ThemeData comes from material_ui, so apply it here.
+          builder: (BuildContext context, Widget? child) {
+            final Brightness brightness = MediaQuery.platformBrightnessOf(context);
+            return Theme(
+              data: brightness == Brightness.dark ? _darkTheme : _lightTheme,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           debugShowCheckedModeBanner: false,
         ),
       ),

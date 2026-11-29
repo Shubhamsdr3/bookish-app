@@ -1,5 +1,5 @@
 import 'package:bookish/uikit/bookish_color.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LightBookishColor implements BookishColor {
   @override

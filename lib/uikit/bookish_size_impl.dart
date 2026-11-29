@@ -1,6 +1,6 @@
 import 'package:bookish/uikit/bookish_size.dart';
-import 'package:flutter/src/material/theme_data.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BookishSizeImpl extends BookishSize {
 

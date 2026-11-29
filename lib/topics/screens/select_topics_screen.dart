@@ -1,7 +1,7 @@
 import 'package:bookish/util/enums.dart';
 import 'package:bookish/util/utility.dart';
 import 'package:bookish/widgets/bookish_error_widget.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';

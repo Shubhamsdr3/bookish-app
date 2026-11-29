@@ -1,5 +1,5 @@
 import 'package:bookish/socket/socket_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WebsocketScreen extends StatefulWidget {
   const WebsocketScreen({super.key});

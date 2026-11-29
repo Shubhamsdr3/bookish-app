@@ -1,6 +1,6 @@
 import 'package:bookish/widgets/animator_dot_indicator.dart';
 import 'package:bookish/widgets/bookish_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 class ImageCarouselWidget extends StatefulWidget {

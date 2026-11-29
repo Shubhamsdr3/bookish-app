@@ -8,7 +8,7 @@ import 'package:bookish/onboarding/screen/bookish_login_screen.dart';
 import 'package:bookish/preview/screen/post_preview_screen.dart';
 import 'package:bookish/util/share_util.dart';
 import 'package:bookish/util/utility.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:network_service/exceptions/unauthorized_exception.dart';

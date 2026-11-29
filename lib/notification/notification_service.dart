@@ -116,10 +116,10 @@ class PushNotificationService {
   }
 
   void notificationRedirect(Map<String, dynamic> result) {
-    print("Notification redirection: ${result}");
+    debugPrint("Notification redirection: $result");
   }
 
-  _showNotification(RemoteMessage message) async {
+  Future<void> _showNotification(RemoteMessage message) async {
     final AndroidNotificationChannel channel = androidNotificationChannel();
     final fireStoreUtil = new FireStoreUtil();
     var android = new AndroidNotificationDetails(channel.id, channel.name,

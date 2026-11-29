@@ -7,7 +7,7 @@ import 'package:bookish/profile/ui/providers/profile_state_providers.dart';
 import 'package:bookish/settings/account_setting_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

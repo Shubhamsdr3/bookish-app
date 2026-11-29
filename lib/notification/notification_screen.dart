@@ -1,6 +1,6 @@
 import 'package:bookish/data/notification_info.dart';
 import 'package:bookish/notification/controller/notification_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 

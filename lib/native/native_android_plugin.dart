@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:bookish/native/hybrid_composition_view.dart';
 import 'package:bookish/native/native_image_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NativeAndroidPlugin extends StatefulWidget {
   static String routeName = '/native-android-plugin';

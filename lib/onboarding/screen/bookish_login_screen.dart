@@ -1,7 +1,7 @@
 import 'package:bookish/onboarding/controller/bookish_login_controller.dart';
 import 'package:bookish/uikit/bookish_color.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';

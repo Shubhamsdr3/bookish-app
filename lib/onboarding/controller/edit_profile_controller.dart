@@ -6,7 +6,7 @@ import 'package:bookish/onboarding/data/onboarding_repository.dart';
 import 'package:bookish/onboarding/data/login_request.dart';
 import 'package:bookish/topics/screens/select_topics_screen.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:network_service/util/user_store.dart';

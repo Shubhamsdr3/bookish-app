@@ -1,5 +1,5 @@
 import 'package:bookish/widgets/bookish_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _shimmerGradient = LinearGradient(
   colors: [

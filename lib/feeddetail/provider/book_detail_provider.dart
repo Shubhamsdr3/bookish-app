@@ -1,7 +1,7 @@
 import 'package:bookish/data/feed_data.dart';
 import 'package:bookish/feed/ui/provider/home_feed_provider.dart';
 import 'package:bookish/feeddetail/provider/feed_detail_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Holds the currently selected FeedData for the detail screen

@@ -4,7 +4,7 @@ import 'package:bookish/feeddetail/screens/feed_detail_screen.dart';
 import 'package:bookish/util/utility.dart';
 import 'package:bookish/widgets/image_carousel_widget.dart';
 import 'package:bookish/widgets/menu_option_widget.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';

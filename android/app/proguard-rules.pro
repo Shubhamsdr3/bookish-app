@@ -18,3 +18,9 @@
 -keep class com.newaura.bookish.profile.ProfileBridge$* { *; }
 -keep class com.newaura.bookish.profile.ProfilePlatformView { *; }
 -keep class com.newaura.bookish.profile.ProfileScreenKt { *; }
+
+# Flutter's embedding still references the old Play Core task types.
+# feature-delivery 2.1.0 uses com.google.android.gms.tasks instead.
+-dontwarn com.google.android.play.core.tasks.OnFailureListener
+-dontwarn com.google.android.play.core.tasks.OnSuccessListener
+-dontwarn com.google.android.play.core.tasks.Task

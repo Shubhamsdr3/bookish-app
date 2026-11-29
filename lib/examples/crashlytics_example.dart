@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CrashlyticsExample extends StatefulWidget {
   CrashlyticsExample({Key? key}) : super(key: key);

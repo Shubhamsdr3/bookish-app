@@ -3,7 +3,7 @@ import 'package:bookish/feed/ui/provider/home_feed_notifier.dart';
 import 'package:bookish/feed/ui/provider/home_feed_state.dart';
 import 'package:bookish/profile/ui/screens/user_profile_screen.dart';
 import 'package:bookish/uikit/bookish_size.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

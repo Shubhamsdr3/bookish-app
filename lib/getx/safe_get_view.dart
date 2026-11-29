@@ -1,5 +1,5 @@
 import 'package:bookish/getx/safe_get.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:get/get_state_manager/src/simple/get_controllers.dart';
 
 abstract class SafeGetView<T extends GetxController> extends StatelessWidget {

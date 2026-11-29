@@ -1,5 +1,5 @@
 import 'package:bookish/util/connectivity_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 class NetworkConnectivityWidget extends GetView<ConnectivityController> {

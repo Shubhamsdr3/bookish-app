@@ -7,7 +7,7 @@ import 'package:bookish/profile/domain/usecases/get_user_profile_usecase.dart';
 import 'package:bookish/profile/domain/usecases/update_profile_image_usecase.dart';
 import 'package:bookish/profile/ui/notifiers/user_profile_state.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:network_service/util/user_store.dart';
 import 'package:package_info_plus/package_info_plus.dart';

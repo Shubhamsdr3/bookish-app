@@ -6,7 +6,7 @@ import 'package:bookish/createpost/ui/providers/create_post_providers.dart';
 import 'package:bookish/data/book_detail.dart';
 import 'package:bookish/native/native_image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:network_service/util/user_store.dart';
 import 'package:path/path.dart' as path;

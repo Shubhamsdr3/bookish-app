@@ -1,6 +1,6 @@
 import 'package:bookish/feed/controller/feed_widget_controller.dart';
 import 'package:bookish/feeddetail/screens/feed_detail_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
