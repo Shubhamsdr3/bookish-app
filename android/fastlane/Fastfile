@@ -1,0 +1,21 @@
+# Play upload for the prod flavor. Flutter builds the bundle; supply uploads it.
+# Credentials stay in GOOGLE_PLAY_SERVICE_ACCOUNT_JSON. Do not commit the JSON key.
+
+default_platform(:android)
+
+platform :android do
+  desc "Build the prod App Bundle and upload a draft to the Play internal track"
+  lane :internal do
+    sh("flutter", "build", "appbundle", "--release", "--flavor", "prod", "-t", "lib/main.dart")
+    upload_to_play_store(
+      track: "internal",
+      release_status: "draft",
+      aab: "../build/app/outputs/bundle/prodRelease/app-prod-release.aab",
+      json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"),
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+end

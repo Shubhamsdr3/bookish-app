@@ -1,0 +1,46 @@
+# TestFlight upload. Flutter builds the IPA. Match installs the App Store
+# certificate, then pilot uploads the build. It does not submit for review.
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Build the release IPA and upload it to TestFlight"
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_KEY"),
+      is_key_content_base64: false,
+    )
+
+    match(
+      type: "appstore",
+      readonly: true,
+      api_key: api_key,
+    )
+
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: "Runner.xcodeproj",
+      team_id: "LKFL7B9465",
+      code_sign_identity: "Apple Distribution",
+      profile_name: "match AppStore com.newaura.bookish",
+      targets: ["Runner"],
+    )
+
+    sh("flutter", "build", "ipa", "--release", "-t", "lib/main.dart")
+
+    build_app(
+      skip_build_archive: true,
+      archive_path: "../build/ios/archive/Runner.xcarchive",
+      export_method: "app-store",
+      export_team_id: "LKFL7B9465",
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_submission: true,
+      skip_waiting_for_build_processing: true,
+    )
+  end
+end

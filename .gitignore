@@ -85,3 +85,14 @@ pubspec.lock
 showcase.html
 hosting/
 /keystore.jks
+
+# Release signing files. The tag workflow writes these on the runner.
+android/key.properties
+*.jks
+
+# Fastlane local output
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/test_output
+**/fastlane/README.md
+**/fastlane/screenshots

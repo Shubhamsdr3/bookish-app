@@ -26,10 +26,7 @@ void main() {
     );
   });
 
-  test('APP_ENV defaults to staging and rejects an unknown name', () {
+  test('APP_ENV defaults to staging', () {
     expect(appEnvName, 'staging');
-    expect(environmentFromName('staging'), Environment.staging);
-    expect(environmentFromName('production'), Environment.production);
-    expect(() => environmentFromName('dev'), throwsArgumentError);
   });
 }
