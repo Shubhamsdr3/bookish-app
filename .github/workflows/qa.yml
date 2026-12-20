@@ -1,0 +1,137 @@
+name: QA
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Dev APK
+    runs-on: ubuntu-latest
+    # Fork pull requests do not receive repository secrets.
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          cache: true
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: android
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Decode upload key and dev Firebase config
+        working-directory: android
+        env:
+          PLAY_STORE_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GOOGLE_SERVICES_JSON_DEV: ${{ secrets.GOOGLE_SERVICES_JSON_DEV }}
+        run: |
+          if [ -z "$PLAY_STORE_UPLOAD_KEY" ] || [ -z "$KEYSTORE_KEY_ALIAS" ] || [ -z "$KEYSTORE_KEY_PASSWORD" ] || [ -z "$KEYSTORE_STORE_PASSWORD" ] || [ -z "$GOOGLE_SERVICES_JSON_DEV" ]; then
+            echo "A required QA secret is missing."
+            exit 1
+          fi
+          echo "$PLAY_STORE_UPLOAD_KEY" | base64 --decode > app/upload-keystore.jks
+          printf '%s\n' \
+            "storePassword=${KEYSTORE_STORE_PASSWORD}" \
+            "keyPassword=${KEYSTORE_KEY_PASSWORD}" \
+            "keyAlias=${KEYSTORE_KEY_ALIAS}" \
+            "storeFile=upload-keystore.jks" \
+            > key.properties
+          mkdir -p app/src/dev
+          printf '%s' "$GOOGLE_SERVICES_JSON_DEV" > app/src/dev/google-services.json
+
+      - name: Build the dev APK
+        working-directory: android
+        run: bundle exec fastlane dev
+
+      - name: Read the app version
+        id: version
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$version" ]; then
+            echo "pubspec.yaml has no version."
+            exit 1
+          fi
+          echo "name=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=qa-dev-${version/+/-}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the QA prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          apk="build/app/outputs/flutter-apk/app-dev-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "Dev APK was not created at ${apk}."
+            exit 1
+          fi
+          gh release create "$TAG" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "${{ github.event.pull_request.head.sha }}" \
+            --prerelease \
+            --title "Bookish-Dev ${VERSION}" \
+            --notes "QA APK for pull request #${{ github.event.pull_request.number }}."
+
+      - name: Post the download URL to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL is missing."
+            exit 1
+          fi
+          commit_json="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}")"
+          author="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["author"]["name"])')"
+          message="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["message"].splitlines()[0])')"
+          short_sha="${SHA:0:7}"
+          commit_url="https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}"
+          artifact_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/app-dev-release.apk"
+          payload="$(
+            AUTHOR="$author" MESSAGE="$message" SHORT_SHA="$short_sha" COMMIT_URL="$commit_url" \
+            VERSION="$VERSION" BRANCH="$BRANCH" RUN_NUMBER="$RUN_NUMBER" WORKFLOW="$WORKFLOW" \
+            ARTIFACT_URL="$artifact_url" python3 -c '
+          import json, os
+          text = "\n".join([
+              "Build #%s %s for Bookish-Dev finished." % (os.environ["RUN_NUMBER"], os.environ["VERSION"]),
+              "From %s" % os.environ["AUTHOR"],
+              "`<%s|%s>` %s" % (os.environ["COMMIT_URL"], os.environ["SHORT_SHA"], os.environ["MESSAGE"]),
+              "Build of \"%s\" from branch `%s` finished." % (os.environ["WORKFLOW"], os.environ["BRANCH"]),
+              "Artifacts: <%s|app-dev-release.apk>" % os.environ["ARTIFACT_URL"],
+          ])
+          print(json.dumps({"text": text}))
+          ')"
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Content-type: application/json" \
+            --data "$payload" \
+            "$SLACK_WEBHOOK_URL"
