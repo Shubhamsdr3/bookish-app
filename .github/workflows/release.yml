@@ -1,21 +1,22 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   android:
     name: Play internal draft
     runs-on: ubuntu-latest
+    # Fork pull requests do not receive repository secrets.
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -67,6 +68,8 @@ jobs:
   ios:
     name: TestFlight
     runs-on: macos-latest
+    # iOS secrets are not added yet. Turn this job back on after they exist.
+    if: false
     steps:
       - uses: actions/checkout@v4
 

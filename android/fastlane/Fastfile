@@ -3,10 +3,23 @@
 
 default_platform(:android)
 
+def flutter_bin
+  fvm = File.expand_path("../../.fvm/flutter_sdk/bin/flutter", __dir__)
+  File.exist?(fvm) ? fvm : "flutter"
+end
+
 platform :android do
+  desc "Build the dev release APK for QA. Does not upload to Play."
+  lane :dev do
+    sh(flutter_bin, "build", "apk", "--release", "--flavor", "dev", "-t", "lib/main.dart")
+    apk = File.expand_path("../../build/app/outputs/flutter-apk/app-dev-release.apk", __dir__)
+    UI.user_error!("Dev APK was not created at #{apk}") unless File.exist?(apk)
+    UI.success("QA APK: #{apk}")
+  end
+
   desc "Build the prod App Bundle and upload a draft to the Play internal track"
   lane :internal do
-    sh("flutter", "build", "appbundle", "--release", "--flavor", "prod", "-t", "lib/main.dart")
+    sh(flutter_bin, "build", "appbundle", "--release", "--flavor", "prod", "-t", "lib/main.dart")
     upload_to_play_store(
       track: "internal",
       release_status: "draft",

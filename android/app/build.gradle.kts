@@ -10,7 +10,7 @@ plugins {
 }
 
 val keystoreProperties = Properties()
-val keystorePropertiesFile = listOf("keystore.properties", "key.properties")
+val keystorePropertiesFile = listOf("key.properties", "key.properties")
     .map { rootProject.file(it) }
     .firstOrNull { it.exists() }
 
