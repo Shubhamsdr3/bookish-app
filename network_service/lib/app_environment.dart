@@ -20,7 +20,7 @@ class AppEnvironment {
     return prefs.getBool("isDebugMode") ?? false;
   }
 
-  static setEnvironment(bool isDebugMode) async {
+  static Future<void> setEnvironment(bool isDebugMode) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     prefs.setBool("isDebugMode", isDebugMode);
   }
