@@ -1,22 +1,19 @@
 name: Release
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.pull_request.number }}
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
     name: Play internal draft
     runs-on: ubuntu-latest
-    # Fork pull requests do not receive repository secrets.
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v4
 

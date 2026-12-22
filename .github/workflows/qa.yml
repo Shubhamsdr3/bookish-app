@@ -1,22 +1,19 @@
 name: QA
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: qa-${{ github.event.pull_request.number }}
+  group: qa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   apk:
     name: Dev APK
     runs-on: ubuntu-latest
-    # Fork pull requests do not receive repository secrets.
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -90,10 +87,10 @@ jobs:
           fi
           gh release create "$TAG" "$apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "${{ github.event.pull_request.head.sha }}" \
+            --target "${{ github.sha }}" \
             --prerelease \
             --title "Bookish-Dev ${VERSION}" \
-            --notes "QA APK for pull request #${{ github.event.pull_request.number }}."
+            --notes "QA APK for branch ${{ github.ref_name }} at ${{ github.sha }}."
 
       - name: Post the download URL to Slack
         env:
@@ -101,8 +98,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
-          BRANCH: ${{ github.head_ref }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
           RUN_NUMBER: ${{ github.run_number }}
           WORKFLOW: ${{ github.workflow }}
         run: |
