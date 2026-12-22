@@ -1,6 +1,7 @@
 import 'package:bookish/data/feed_post.dart';
 import 'package:bookish/data/post_action.dart';
 import 'package:network_service/data/reader.dart';
+
 class FeedResponse {
   bool? isSuccess;
   List<FeedData>? data;
@@ -42,6 +43,7 @@ class FeedData {
   PostAction? like;
   PostAction? comment;
   PostAction? share;
+  String? createdAt;
 
   FeedData({
     this.user,
@@ -50,6 +52,7 @@ class FeedData {
     this.like,
     this.comment,
     this.share,
+    this.createdAt,
   });
 
   Map<String, dynamic> toJson() {
@@ -60,6 +63,7 @@ class FeedData {
     data['like'] = like?.toJson();
     data['comment'] = comment?.toJson();
     data['share'] = share?.toJson();
+    data['createdAt'] = createdAt;
     return data;
   }
 
@@ -67,6 +71,7 @@ class FeedData {
     isLiked = json?['isLiked'];
     user = Reader.fromJson(json?['reader'] as Map<String, dynamic>?);
     post = FeedPost.fromJson(json?['post']);
+    createdAt = json?['createdAt']?.toString();
     like = PostAction.fromJson(json?['like'] as Map<String, dynamic>?);
     comment = PostAction.fromJson(json?['comment'] as Map<String, dynamic>?);
     share = PostAction.fromJson(json?['share'] as Map<String, dynamic>?);

@@ -9,6 +9,19 @@ def flutter_bin
 end
 
 platform :android do
+  desc "CI: analyze and unit tests. No signing secrets."
+  lane :ci do
+    # Fastlane runs user code in android/fastlane, and sh runs in android/.
+    # Pass chdir so Flutter commands run from the package directories.
+    repo = File.expand_path("../..", Dir.pwd)
+    flutter = flutter_bin
+    sh(flutter, "pub", "get", chdir: repo)
+    sh(flutter, "analyze", "--no-fatal-infos", "--no-fatal-warnings", chdir: repo)
+    sh(flutter, "test", chdir: repo)
+    sh(flutter, "pub", "get", chdir: File.join(repo, "network_service"))
+    sh(flutter, "test", chdir: File.join(repo, "network_service"))
+  end
+
   desc "Build the dev release APK for QA. Does not upload to Play."
   lane :dev do
     sh(flutter_bin, "build", "apk", "--release", "--flavor", "dev", "-t", "lib/main.dart")

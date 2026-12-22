@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:socket_io_client/socket_io_client.dart';
 
 typedef EventHandler<T> = dynamic Function(T data);
