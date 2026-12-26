@@ -191,3 +191,97 @@ jobs:
             -H "Content-type: application/json" \
             --data "$payload" \
             "$SLACK_WEBHOOK_URL"
+
+  ios:
+    name: QA iOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          cache: true
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Compile the QA iOS app
+        working-directory: ios
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+        run: |
+          if [ "$FLAVOR" != "debug" ] && [ "$FLAVOR" != "release" ]; then
+            echo "FLAVOR must be debug or release."
+            exit 1
+          fi
+          bundle exec fastlane qa
+
+      - name: Read the app version
+        id: version
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$version" ]; then
+            echo "pubspec.yaml has no version."
+            exit 1
+          fi
+          echo "name=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Post the iOS compile result to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.name }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL is missing."
+            exit 1
+          fi
+          app="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$app" ]; then
+            echo "QA iOS app was not created at ${app}."
+            exit 1
+          fi
+          commit_json="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}")"
+          author="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["author"]["name"])')"
+          message="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["message"].splitlines()[0])')"
+          short_sha="${SHA:0:7}"
+          commit_url="https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}"
+          run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}"
+          app_name="Bookish iOS"
+          if [ "$ENVIRONMENT" = "dev" ]; then
+            app_name="Bookish-Dev iOS"
+          fi
+          payload="$(
+            AUTHOR="$author" MESSAGE="$message" SHORT_SHA="$short_sha" COMMIT_URL="$commit_url" \
+            VERSION="$VERSION" BRANCH="$BRANCH" RUN_NUMBER="$RUN_NUMBER" WORKFLOW="$WORKFLOW" \
+            RUN_URL="$run_url" FLAVOR="$FLAVOR" APP_NAME="$app_name" python3 -c '
+          import json, os
+          text = "\n".join([
+              "Build #%s %s for %s finished." % (os.environ["RUN_NUMBER"], os.environ["VERSION"], os.environ["APP_NAME"]),
+              "From %s" % os.environ["AUTHOR"],
+              "`<%s|%s>` %s" % (os.environ["COMMIT_URL"], os.environ["SHORT_SHA"], os.environ["MESSAGE"]),
+              "Build of \"%s\" from branch `%s` finished." % (os.environ["WORKFLOW"], os.environ["BRANCH"]),
+              "iOS %s compile finished. This build is unsigned, so it cannot be installed on a phone." % os.environ["FLAVOR"],
+              "Run: <%s|GitHub Actions>" % os.environ["RUN_URL"],
+          ])
+          print(json.dumps({"text": text}))
+          ')"
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Content-type: application/json" \
+            --data "$payload" \
+            "$SLACK_WEBHOOK_URL"
