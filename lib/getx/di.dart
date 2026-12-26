@@ -1,7 +1,7 @@
 import 'package:bookish/getx/safe_get.dart';
 import 'package:get/get.dart';
 
-import '../getX/counter_controller.dart';
+import '../getx/counter_controller.dart';
 
 class DependencyInjection {
   static void init() {

@@ -22,12 +22,25 @@ platform :android do
     sh(flutter, "test", chdir: File.join(repo, "network_service"))
   end
 
+  desc "Build a QA APK. ENVIRONMENT is dev or prod. FLAVOR is debug or release."
+  lane :qa do
+    environment = ENV.fetch("ENVIRONMENT")
+    flavor = ENV.fetch("FLAVOR")
+    UI.user_error!("ENVIRONMENT must be dev or prod") unless %w[dev prod].include?(environment)
+    UI.user_error!("FLAVOR must be debug or release") unless %w[debug release].include?(flavor)
+
+    mode = flavor == "debug" ? "--debug" : "--release"
+    sh(flutter_bin, "build", "apk", mode, "--flavor", environment, "-t", "lib/main.dart")
+    apk = File.expand_path("../../build/app/outputs/flutter-apk/app-#{environment}-#{flavor}.apk", __dir__)
+    UI.user_error!("QA APK was not created at #{apk}") unless File.exist?(apk)
+    UI.success("QA APK: #{apk}")
+  end
+
   desc "Build the dev release APK for QA. Does not upload to Play."
   lane :dev do
-    sh(flutter_bin, "build", "apk", "--release", "--flavor", "dev", "-t", "lib/main.dart")
-    apk = File.expand_path("../../build/app/outputs/flutter-apk/app-dev-release.apk", __dir__)
-    UI.user_error!("Dev APK was not created at #{apk}") unless File.exist?(apk)
-    UI.success("QA APK: #{apk}")
+    ENV["ENVIRONMENT"] = "dev"
+    ENV["FLAVOR"] = "release"
+    qa
   end
 
   desc "Build the prod App Bundle and upload a draft to the Play internal track"

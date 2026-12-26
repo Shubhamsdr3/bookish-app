@@ -3,7 +3,25 @@
 
 default_platform(:ios)
 
+def flutter_bin
+  fvm = File.expand_path("../../.fvm/flutter_sdk/bin/flutter", __dir__)
+  File.exist?(fvm) ? fvm : "flutter"
+end
+
 platform :ios do
+  desc "Compile the iOS app for QA. No signing and no TestFlight upload. FLAVOR is debug or release."
+  lane :qa do
+    flavor = ENV.fetch("FLAVOR")
+    UI.user_error!("FLAVOR must be debug or release") unless %w[debug release].include?(flavor)
+
+    mode = flavor == "debug" ? "--debug" : "--release"
+    repo = File.expand_path("../..", __dir__)
+    sh(flutter_bin, "build", "ios", mode, "--no-codesign", "-t", "lib/main.dart", chdir: repo)
+    app = File.join(repo, "build/ios/iphoneos/Runner.app")
+    UI.user_error!("QA iOS app was not created at #{app}") unless File.exist?(app)
+    UI.success("QA iOS app: #{app}")
+  end
+
   desc "Build the release IPA and upload it to TestFlight"
   lane :beta do
     api_key = app_store_connect_api_key(
