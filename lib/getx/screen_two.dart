@@ -1,4 +1,4 @@
-import 'package:bookish/getX/counter_controller.dart';
+import 'package:bookish/getx/counter_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 

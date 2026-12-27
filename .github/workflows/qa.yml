@@ -2,6 +2,23 @@ name: QA
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+      flavor:
+        description: Flavor
+        required: true
+        default: release
+        type: choice
+        options:
+          - debug
+          - release
 
 permissions:
   contents: write
@@ -12,7 +29,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Dev APK
+    name: QA APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,35 +53,67 @@ jobs:
       - name: Install Flutter packages
         run: flutter pub get
 
-      - name: Decode upload key and dev Firebase config
+      - name: Write Firebase config and signing files
         working-directory: android
         env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
           PLAY_STORE_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEYSTORE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEYSTORE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           GOOGLE_SERVICES_JSON_DEV: ${{ secrets.GOOGLE_SERVICES_JSON_DEV }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -z "$PLAY_STORE_UPLOAD_KEY" ] || [ -z "$KEYSTORE_KEY_ALIAS" ] || [ -z "$KEYSTORE_KEY_PASSWORD" ] || [ -z "$KEYSTORE_STORE_PASSWORD" ] || [ -z "$GOOGLE_SERVICES_JSON_DEV" ]; then
-            echo "A required QA secret is missing."
+          if [ "$ENVIRONMENT" != "dev" ] && [ "$ENVIRONMENT" != "prod" ]; then
+            echo "ENVIRONMENT must be dev or prod."
             exit 1
           fi
-          echo "$PLAY_STORE_UPLOAD_KEY" | base64 --decode > app/upload-keystore.jks
-          printf '%s\n' \
-            "storePassword=${KEYSTORE_STORE_PASSWORD}" \
-            "keyPassword=${KEYSTORE_KEY_PASSWORD}" \
-            "keyAlias=${KEYSTORE_KEY_ALIAS}" \
-            "storeFile=upload-keystore.jks" \
-            > key.properties
-          mkdir -p app/src/dev
-          printf '%s' "$GOOGLE_SERVICES_JSON_DEV" > app/src/dev/google-services.json
+          if [ "$FLAVOR" != "debug" ] && [ "$FLAVOR" != "release" ]; then
+            echo "FLAVOR must be debug or release."
+            exit 1
+          fi
+          if [ "$ENVIRONMENT" = "dev" ]; then
+            if [ -z "$GOOGLE_SERVICES_JSON_DEV" ]; then
+              echo "GOOGLE_SERVICES_JSON_DEV is missing."
+              exit 1
+            fi
+            mkdir -p app/src/dev
+            printf '%s' "$GOOGLE_SERVICES_JSON_DEV" > app/src/dev/google-services.json
+          else
+            if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+              echo "GOOGLE_SERVICES_JSON is missing."
+              exit 1
+            fi
+            mkdir -p app/src/prod
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/src/prod/google-services.json
+          fi
+          if [ "$FLAVOR" = "release" ]; then
+            if [ -z "$PLAY_STORE_UPLOAD_KEY" ] || [ -z "$KEYSTORE_KEY_ALIAS" ] || [ -z "$KEYSTORE_KEY_PASSWORD" ] || [ -z "$KEYSTORE_STORE_PASSWORD" ]; then
+              echo "A required release signing secret is missing."
+              exit 1
+            fi
+            echo "$PLAY_STORE_UPLOAD_KEY" | base64 --decode > app/upload-keystore.jks
+            printf '%s\n' \
+              "storePassword=${KEYSTORE_STORE_PASSWORD}" \
+              "keyPassword=${KEYSTORE_KEY_PASSWORD}" \
+              "keyAlias=${KEYSTORE_KEY_ALIAS}" \
+              "storeFile=upload-keystore.jks" \
+              > key.properties
+          fi
 
-      - name: Build the dev APK
+      - name: Build the QA APK
         working-directory: android
-        run: bundle exec fastlane dev
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
+        run: bundle exec fastlane qa
 
       - name: Read the app version
         id: version
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
         run: |
           version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
           if [ -z "$version" ]; then
@@ -72,24 +121,28 @@ jobs:
             exit 1
           fi
           echo "name=${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=qa-dev-${version/+/-}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "tag=qa-${ENVIRONMENT}-${FLAVOR}-${version/+/-}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "apk=app-${ENVIRONMENT}-${FLAVOR}.apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish the QA prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
+          APK_NAME: ${{ steps.version.outputs.apk }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
         run: |
-          apk="build/app/outputs/flutter-apk/app-dev-release.apk"
+          apk="build/app/outputs/flutter-apk/${APK_NAME}"
           if [ ! -f "$apk" ]; then
-            echo "Dev APK was not created at ${apk}."
+            echo "QA APK was not created at ${apk}."
             exit 1
           fi
           gh release create "$TAG" "$apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "${{ github.sha }}" \
             --prerelease \
-            --title "Bookish-Dev ${VERSION}" \
+            --title "Bookish ${ENVIRONMENT} ${FLAVOR} ${VERSION}" \
             --notes "QA APK for branch ${{ github.ref_name }} at ${{ github.sha }}."
 
       - name: Post the download URL to Slack
@@ -98,6 +151,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.name }}
+          APK_NAME: ${{ steps.version.outputs.apk }}
+          ENVIRONMENT: ${{ inputs.environment }}
           BRANCH: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           RUN_NUMBER: ${{ github.run_number }}
@@ -112,18 +167,116 @@ jobs:
           message="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["message"].splitlines()[0])')"
           short_sha="${SHA:0:7}"
           commit_url="https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}"
-          artifact_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/app-dev-release.apk"
+          artifact_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK_NAME}"
+          app_name="Bookish"
+          if [ "$ENVIRONMENT" = "dev" ]; then
+            app_name="Bookish-Dev"
+          fi
           payload="$(
             AUTHOR="$author" MESSAGE="$message" SHORT_SHA="$short_sha" COMMIT_URL="$commit_url" \
             VERSION="$VERSION" BRANCH="$BRANCH" RUN_NUMBER="$RUN_NUMBER" WORKFLOW="$WORKFLOW" \
-            ARTIFACT_URL="$artifact_url" python3 -c '
+            ARTIFACT_URL="$artifact_url" APK_NAME="$APK_NAME" APP_NAME="$app_name" python3 -c '
           import json, os
           text = "\n".join([
-              "Build #%s %s for Bookish-Dev finished." % (os.environ["RUN_NUMBER"], os.environ["VERSION"]),
+              "Build #%s %s for %s finished." % (os.environ["RUN_NUMBER"], os.environ["VERSION"], os.environ["APP_NAME"]),
               "From %s" % os.environ["AUTHOR"],
               "`<%s|%s>` %s" % (os.environ["COMMIT_URL"], os.environ["SHORT_SHA"], os.environ["MESSAGE"]),
               "Build of \"%s\" from branch `%s` finished." % (os.environ["WORKFLOW"], os.environ["BRANCH"]),
-              "Artifacts: <%s|app-dev-release.apk>" % os.environ["ARTIFACT_URL"],
+              "Artifacts: <%s|%s>" % (os.environ["ARTIFACT_URL"], os.environ["APK_NAME"]),
+          ])
+          print(json.dumps({"text": text}))
+          ')"
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Content-type: application/json" \
+            --data "$payload" \
+            "$SLACK_WEBHOOK_URL"
+
+  ios:
+    name: QA iOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          cache: true
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Compile the QA iOS app
+        working-directory: ios
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+        run: |
+          if [ "$FLAVOR" != "debug" ] && [ "$FLAVOR" != "release" ]; then
+            echo "FLAVOR must be debug or release."
+            exit 1
+          fi
+          bundle exec fastlane qa
+
+      - name: Read the app version
+        id: version
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$version" ]; then
+            echo "pubspec.yaml has no version."
+            exit 1
+          fi
+          echo "name=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Post the iOS compile result to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.name }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAVOR: ${{ inputs.flavor }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL is missing."
+            exit 1
+          fi
+          app="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$app" ]; then
+            echo "QA iOS app was not created at ${app}."
+            exit 1
+          fi
+          commit_json="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}")"
+          author="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["author"]["name"])')"
+          message="$(printf '%s' "$commit_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["message"].splitlines()[0])')"
+          short_sha="${SHA:0:7}"
+          commit_url="https://github.com/${GITHUB_REPOSITORY}/commit/${SHA}"
+          run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}"
+          app_name="Bookish iOS"
+          if [ "$ENVIRONMENT" = "dev" ]; then
+            app_name="Bookish-Dev iOS"
+          fi
+          payload="$(
+            AUTHOR="$author" MESSAGE="$message" SHORT_SHA="$short_sha" COMMIT_URL="$commit_url" \
+            VERSION="$VERSION" BRANCH="$BRANCH" RUN_NUMBER="$RUN_NUMBER" WORKFLOW="$WORKFLOW" \
+            RUN_URL="$run_url" FLAVOR="$FLAVOR" APP_NAME="$app_name" python3 -c '
+          import json, os
+          text = "\n".join([
+              "Build #%s %s for %s finished." % (os.environ["RUN_NUMBER"], os.environ["VERSION"], os.environ["APP_NAME"]),
+              "From %s" % os.environ["AUTHOR"],
+              "`<%s|%s>` %s" % (os.environ["COMMIT_URL"], os.environ["SHORT_SHA"], os.environ["MESSAGE"]),
+              "Build of \"%s\" from branch `%s` finished." % (os.environ["WORKFLOW"], os.environ["BRANCH"]),
+              "iOS %s compile finished. This build is unsigned, so it cannot be installed on a phone." % os.environ["FLAVOR"],
+              "Run: <%s|GitHub Actions>" % os.environ["RUN_URL"],
           ])
           print(json.dumps({"text": text}))
           ')"
