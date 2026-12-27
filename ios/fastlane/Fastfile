@@ -40,7 +40,7 @@ platform :ios do
     update_code_signing_settings(
       use_automatic_signing: false,
       path: "Runner.xcodeproj",
-      team_id: "LKFL7B9465",
+      team_id: "7SMZK53Z5J",
       code_sign_identity: "Apple Distribution",
       profile_name: "match AppStore com.newaura.bookish",
       targets: ["Runner"],
@@ -52,7 +52,7 @@ platform :ios do
       skip_build_archive: true,
       archive_path: "../build/ios/archive/Runner.xcarchive",
       export_method: "app-store",
-      export_team_id: "LKFL7B9465",
+      export_team_id: "7SMZK53Z5J",
     )
 
     upload_to_testflight(
